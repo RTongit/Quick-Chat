@@ -1,130 +1,136 @@
-"use client"
+"use client";
 
-import { useAuthStore } from "@/app/store/useAuthStore"
-import { Camera} from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useEffect, useState} from "react"
-import {Poppins} from 'next/font/google'
-
-const poppins = Poppins({
-    subsets : ["latin"],
-    weight: ["300", "400", "500", "600", "700","800"],
-})
+import { useAuthStore } from "@/app/store/useAuthStore";
+import formatDateDDMMYY from "@/app/components/constants/formatDateDDMMYY";
+import { BadgeCheck, Camera, CircleUserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 export default function ProfilePage() {
-    const router = useRouter()
-    const{authUser,isUpdatingProfile,updateProfile} = useAuthStore()
-    const UserInitial = (authUser) ? authUser.fullName.substr(0,1).toUpperCase() : "?"
-    const [ImageURL,setImageURL] = useState(null)
+  const router = useRouter();
+  const { authUser, isUpdatingProfile, updateProfile } = useAuthStore();
+  const [imageURL, setImageURL] = useState(null);
+  const fileInputRef = useRef(null);
 
-    useEffect(()=>{
-        if(!authUser) {router.replace("/login")}
-    },
-    [router,authUser])
+  useEffect(() => {
+    if (!authUser) router.replace("/login");
+  }, [router, authUser]);
 
-    if(!authUser) return null;
+  if (!authUser) return null;
 
-    function formatDateDDMMYY(val) {
-        if(!val) return `??`;
-        const formatDate = new Date(val);
-        const day = String(formatDate.getDate()).padStart(2,"0");
-        const month = String(formatDate.getMonth()+1).padStart(2,"0");
-        const year = String(formatDate.getFullYear())
-        return `${day}-${month}-${year}`;
-    }
+  async function handleImageUpload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
 
-    async function handleImageUpload(e) {
-        const file = e.target.files[0];
-        if(!file) return
-        
-        const reader = new FileReader();
-        // This happens asynchronously. reading starts
-        reader.readAsDataURL(file);
-        // reader.onload() is called by browser when reading is over and after the load event
-        // Internally browser does :
-        // if (reader.onload exists)
-        // call reader.onload(event)
+    const reader = new FileReader();
+    reader.onload = async () => {
+      if (typeof reader.result !== "string") return;
+      setImageURL(reader.result);
+      await updateProfile({ profilePic: reader.result });
+    };
+    reader.readAsDataURL(file);
+  }
 
-        reader.onload = async ()=> {
-            const base64Image = reader.result;
-            setImageURL(base64Image);
-            await updateProfile({profilePic : base64Image})
-        }
-    }
+  const displayName = authUser.fullName?.trim() || "Quick-Chat member";
+  const profileImage = imageURL || authUser.profilePic || "/avatar.png";
 
-    return(
-        <div className={`${poppins.className} h-screen pt-20 mt-16 `}>
-            <div className="max-w-2xl mx-auto p-4 py-8">
-                <div className="bg-base-300 rounded-xl p-6 space-y-8">
+  return (
+    <main className="min-h-[calc(100vh-4rem)] bg-base-200/40 px-4 pb-12 pt-24 sm:px-6">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-8 max-w-2xl">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your profile</h1>
+          <p className="mt-2 text-base-content/70">
+            Manage your photo and review the details connected to your account.
+          </p>
+        </header>
 
-                    {/* Header Part */}
-                    <div className="text-center">
-                        <h1 className="text-2xl font-semibold">Profile</h1>
-                        <p className="mt-2">Your Profile Information</p>
-                    </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
+          <section
+            aria-labelledby="profile-details-heading"
+            className="rounded-xl border border-base-300 bg-base-100 p-5 sm:p-7"
+          >
+            <h2 id="profile-details-heading" className="text-lg font-semibold">
+              Profile details
+            </h2>
 
-                    {/* DP upload section */}
-                    <div className="flex flex-col items-center gap-4">
-                        <div className="relative">
-                            <img src={ ImageURL || authUser.profilePic ||"/avatar.png"} alt="ProfilePic" 
-                            className="size-32 rounded-full object-cover border-4"/>
+            <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="relative size-24 shrink-0 sm:size-28">
+                <img
+                  src={profileImage}
+                  alt={`${displayName}'s profile`}
+                  className="size-full rounded-full border border-base-300 bg-base-200 object-cover"
+                />
+                {isUpdatingProfile && (
+                  <span
+                    className="absolute inset-0 grid place-items-center rounded-full bg-base-100/80 text-sm font-medium"
+                    role="status"
+                  >
+                    Uploading
+                  </span>
+                )}
+              </div>
 
-                            <label htmlFor="avatar-upload"
-                             className={`absolute bottom-0 right-0 p-2 rounded-full bg-black hover:scale-105 cursor-pointer transition-all duration-200 ${isUpdatingProfile ? "animate-pulse pointer-events-none":null}`}>
-                                <Camera className="size-5 text-white"/>
-                            </label>
-                            <input 
-                                type="file"
-                                id="avatar-upload" 
-                                className="hidden"
-                                accept="image/*"
-                                onChange={handleImageUpload} 
-                                disabled={isUpdatingProfile}
-                            />
-                        </div>
-                        <p className="text-sm text-zinc-400">
-                            {isUpdatingProfile? "Uploading" : "Click the camera icon to update your photo"}
-                        </p>
-                    </div>
+              <div className="min-w-0">
+                <p className="break-words text-xl font-semibold">{displayName}</p>
+                <p className="mt-1 break-all text-sm text-base-content/70">{authUser.email}</p>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUpdatingProfile}
+                  aria-describedby="profile-photo-help"
+                  className="btn btn-primary btn-sm mt-4 min-h-11 gap-2 disabled:cursor-not-allowed"
+                >
+                  <Camera className="size-4" aria-hidden="true" />
+                  {isUpdatingProfile ? "Uploading photo…" : "Change photo"}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  id="profile-photo"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onChange={handleImageUpload}
+                  disabled={isUpdatingProfile}
+                />
+                <p id="profile-photo-help" className="mt-2 text-sm text-base-content/65">
+                  Choose an image from your device.
+                </p>
+              </div>
+            </div>
+          </section>
 
-                    {/*Display Section of User(Read Only)*/}
-                    <div className="max-w-md mx-auto mt-10 rounded-2xl bg-base-200 backdrop-blur-xl shadow-lg border border-gray-200">
-                       <div className="flex items-center gap-4 p-4">
-                          {/* Avatar */}
-                          <div className="shrink-0 w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-linear-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-base-content sm:text-xl text-sm font-semibold">
-                            {UserInitial}
-                          </div>
-
-                          {/* Info */}
-                          <div>
-                            <h2 className="text-lg font-semibold text-base-content">
-                                {authUser.fullName}
-                            </h2>
-                            <p className="text-sm text-base-content">
-                                {authUser.email}
-                            </p>
-                         </div>
-                        </div>
-                    </div>
-
-                    {/* Another Display Section(Read Only) */}
-                    <div className="mt-6 rounded-xl p-6 ">
-                        <h2 className="text-lg mb-4 font-bold">Account Information</h2>
-                        <div className="space-y-3 text-sm">
-                            <div className="flex justify-between py-2 border-b border-zinc-700">
-                                <span>Member since</span>
-                                <span>{formatDateDDMMYY(authUser.createdAt)}</span>
-                            </div>
-                            <div className="flex justify-between py-2 border-b border-zinc-700">
-                                <span>Account Status</span>
-                                <span className="text-green-500">Active</span>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
+          <section
+            aria-labelledby="account-information-heading"
+            className="rounded-xl border border-base-300 bg-base-100 p-5 sm:p-7"
+          >
+            <div className="flex items-center gap-3">
+              <CircleUserRound className="size-5 text-primary" aria-hidden="true" />
+              <h2 id="account-information-heading" className="text-lg font-semibold">
+                Account information
+              </h2>
             </div>
 
+            <dl className="mt-5 divide-y divide-base-300">
+              <div className="flex items-start justify-between gap-4 py-4">
+                <dt className="text-sm text-base-content/70">Member since</dt>
+                <dd className="text-right text-sm font-medium">
+                  {formatDateDDMMYY(authUser.createdAt)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-4">
+                <dt className="text-sm text-base-content/70">Account status</dt>
+                <dd className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
+                  <BadgeCheck className="size-4" aria-hidden="true" />
+                  Active
+                </dd>
+              </div>
+            </dl>
+          </section>
         </div>
-    )
+      </div>
+    </main>
+  );
 }
