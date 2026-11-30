@@ -9,10 +9,11 @@ export const useChatStore = create((set,get)=>({
     messages : [],
     selectedUser : null,
     isUsersLoading : false,
+    usersError : null,
     isMessagesLoading : false,
 
     getUsers : async ()=> {
-        set({isUsersLoading : true})
+        set({isUsersLoading : true, usersError : null})
         try {
             const res = await fetch(`${BACKEND_URL}/api/messages/users`,{
                 credentials : "include",
@@ -20,12 +21,15 @@ export const useChatStore = create((set,get)=>({
             })
             const response = await res.json();
             if(!res.ok) {
-                throw new Error(response.message || "Sorry! Failed to fetch Users");
+                throw new Error(response.message || "Could not load contacts.");
             }
-            set({users : response})
+            if (!Array.isArray(response)) {
+                throw new Error("The contacts response was not valid.");
+            }
+            set({users : response, usersError : null})
         }
         catch(error) {
-            toast.error(error.message)
+            set({usersError : error.message || "Could not load contacts."})
         }
         finally {
             set({isUsersLoading : false});
